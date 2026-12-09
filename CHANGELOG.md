@@ -2,6 +2,25 @@
 
 What broke, what got fixed, and what's new.
 
+## [1.0.1] - 2026-12-09
+
+SAT fix release: `solve_sat` in 1.0.0 could hang after about 200 conflicts and could report `OPTIMAL` for a model that breaks a unit clause. Both are fixed; a satisfiable input may now get a different, valid model. The docs move to solvor.dev.
+
+### Changed
+
+- **Docs move to solvor.dev**: the site, the PyPI "Website" link and the README point to [solvor.dev](https://solvor.dev). Old solvor.ai links redirect to the same page there.
+
+### Result changes
+
+- **`solve_sat` models can differ**: an input with several models may get a different one than in 1.0.0. Every returned model now satisfies all clauses and assumptions.
+
+### Fixed
+
+- **`solve_sat` no longer hangs at its second restart**: the Luby restart sequence looped forever past its first value, so any solve that reached 2 × `luby_factor` conflicts (200 by default) never returned.
+- **Unit clauses survive restarts**: a restart or backjump undid assignments it should have kept, so a model reported as `OPTIMAL` could violate single-literal clauses such as `[-12]` or `[-12, -12]`. A brute-force check over 20,000 random formulas now finds no wrong answer.
+- **Pure literals no longer override assumptions**: `solve_sat([[1, 2]], assumptions=[-1])` returned `INFEASIBLE`; pure literals now only pick the first value to try. With `solution_limit`, every model is listed once, none missed.
+- **Assumptions on unseen variables work**: an assumption on a variable that appears in no clause raised `IndexError`; it is now part of the model.
+
 ## [1.0.0] - 2026-11-14
 
 Stable release: 1.0.0 is the first release marked Production/Stable, with the same solver code and results as 0.6.3. It supports Python 3.13 to 3.15 (on 3.12, pip keeps installing 0.6.3), and the docs site builds with Zensical, has its own look and opens on interactive examples. Version 0.7.0 was tagged but never reached PyPI; its changes ship here.

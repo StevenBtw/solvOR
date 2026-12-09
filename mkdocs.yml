@@ -1,5 +1,5 @@
 site_name: solvOR
-site_url: https://solvor.ai/
+site_url: https://solvor.dev/
 site_description: Optimization algorithms in pure Python, each in one readable file. No dependencies.
 site_author: Steven Bytheway
 repo_url: https://github.com/StevenBtw/solvOR

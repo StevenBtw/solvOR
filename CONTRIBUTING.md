@@ -807,7 +807,7 @@ Type hints are required on public APIs but optional for internal helpers.
 
 ## Documentation
 
-Docs live in `docs/` and are built with [Zensical](https://zensical.org) from `mkdocs.yml` (`uv sync --extra docs` installs it). Deployed to [solvOR.ai](https://solvOR.ai) via GitHub Actions.
+Docs live in `docs/` and are built with [Zensical](https://zensical.org) from `mkdocs.yml` (`uv sync --extra docs` installs it). Deployed to [solvor.dev](https://solvor.dev) via GitHub Actions; solvor.ai redirects there.
 
 ```bash
 # Serve locally
