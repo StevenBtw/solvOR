@@ -59,15 +59,11 @@ def lit_neg(lit: int) -> int:
 
 def luby(i: int) -> int:
     """Luby restart sequence: 1,1,2,1,1,2,4,1,1,2,1,1,2,4,8,..."""
-    k = 1
     while True:
+        k = i.bit_length()
         if i == (1 << k) - 1:
             return 1 << (k - 1)
-        if i >= (1 << (k - 1)):
-            i -= (1 << (k - 1)) - 1
-            k = 1
-        else:
-            k += 1
+        i -= (1 << (k - 1)) - 1
 
 
 class BinaryImplications:
@@ -117,7 +113,7 @@ def solve_sat(
 
     # Find all variables
     n_vars = 0
-    for clause in clauses:
+    for clause in [*clauses, assumptions]:
         for lit in clause:
             n_vars = max(n_vars, lit_var(lit))
 
@@ -189,10 +185,12 @@ def solve_sat(
         trail.append(var)
 
     def unassign_to(level):
+        # Keeps every assignment made at `level` and below; level 0 (units, assumptions) is never undone.
         nonlocal prop_head
-        while len(trail_lim) > level:
-            trail_lim.pop()
-        target = trail_lim[-1] if trail_lim else 0
+        if len(trail_lim) <= level:
+            return
+        target = trail_lim[level]
+        del trail_lim[level:]
         while len(trail) > target:
             var = trail.pop()
             phase[var] = vals[var] == 1
@@ -348,6 +346,11 @@ def solve_sat(
         bt_level = lvls[1] if len(lvls) > 1 else 0
         lbd = len(lvl_set)
 
+        # Second watch goes on the literal assigned last (highest level), so the clause wakes up again after backjumps.
+        if len(learned_lits) > 2:
+            j = max(range(1, len(learned_lits)), key=lambda x: levels[lit_var(learned_lits[x])])
+            learned_lits[1], learned_lits[j] = learned_lits[j], learned_lits[1]
+
         return learned_lits, bt_level, lbd
 
     def pick_var():
@@ -398,9 +401,9 @@ def solve_sat(
             add_watch(clause[0], i)
             add_watch(clause[1], i)
 
+    # Pure literals only steer the first guess: assigning them would clash with assumptions and hide solutions.
     for var, val in find_pure_literals():
-        if vals[var] == UNDEF:
-            assign(var, val, -1)
+        phase[var] = val
 
     for lit, idx in unit_clauses:
         var = lit_var(lit)
@@ -490,7 +493,10 @@ def solve_sat(
                     return Result(sol, len(sol), decisions, propagations)
                 return Result(sol, len(sol), decisions, propagations, solutions=tuple(all_solutions))
 
-            blocking = [(-v if vals[v] == 1 else v) for v in range(1, n_vars + 1) if vals[v] != UNDEF]
+            # Level 0 is forced, so only guessed variables can differ in another solution.
+            blocking = [(-v if vals[v] == 1 else v) for v in range(1, n_vars + 1) if vals[v] != UNDEF and levels[v] > 0]
+            if not blocking:
+                return Result(sol, len(sol), decisions, propagations, solutions=tuple(all_solutions))
             clause_idx = len(clauses) + len(learned)
             learned.append(blocking)
             lbd_scores.append(n_vars)

@@ -678,3 +678,47 @@ class TestLimitsPaths:
         clauses = [[1, 2], [-1, -2], [1]]
         result = solve_sat(clauses, luby_factor=1, max_restarts=10)
         assert result.status in (Status.OPTIMAL, Status.INFEASIBLE)
+
+
+class TestRestartRegressions:
+    """Bugs from 1.0.0: luby() hung, restarts dropped unit clauses, pure literals beat assumptions."""
+
+    def test_luby_sequence(self):
+        from solvor.sat import luby
+
+        assert [luby(i) for i in range(1, 16)] == [1, 1, 2, 1, 1, 2, 4, 1, 1, 2, 1, 1, 2, 4, 8]
+
+    def test_pure_literal_does_not_override_assumption(self):
+        result = solve_sat([[1, 2]], assumptions=[-1])
+        assert result.status == Status.OPTIMAL
+        assert result.solution[1] is False and result.solution[2] is True
+
+    def test_assumption_on_unseen_variable(self):
+        result = solve_sat([[1, 2]], assumptions=[3])
+        assert result.solution[3] is True
+
+    def test_matches_brute_force_with_frequent_restarts(self):
+        import itertools
+        import random
+
+        rng = random.Random(7)
+        for _ in range(1500):
+            n = rng.randint(1, 7)
+            clauses = [
+                [rng.choice((1, -1)) * rng.randint(1, n) for _ in range(rng.randint(1, 3))]
+                for _ in range(rng.randint(1, 25))
+            ]
+            n = max(abs(lit) for c in clauses for lit in c)
+
+            def holds(sol, clauses=clauses):
+                return all(any(sol.get(abs(lit), False) == (lit > 0) for lit in c) for c in clauses)
+
+            models = [s for bits in itertools.product((False, True), repeat=n) if holds(s := dict(enumerate(bits, 1)))]
+            one = solve_sat(clauses, luby_factor=1)
+            assert (one.solution is not None) == bool(models), clauses
+            if one.solution is not None:
+                assert holds(one.solution), clauses
+            every = solve_sat(clauses, luby_factor=1, solution_limit=10**6)
+            found = every.solutions or ((every.solution,) if every.solution else ())
+            assert all(holds(s) for s in found), clauses
+            assert len({tuple(sorted(s.items())) for s in found}) == len(found) == len(models), clauses

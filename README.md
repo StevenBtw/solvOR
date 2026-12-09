@@ -6,7 +6,7 @@
 </picture>
 
 [![Build Status](https://github.com/StevenBtw/solvOR/actions/workflows/ci.yml/badge.svg)](https://github.com/StevenBtw/solvOR/actions/workflows/ci.yml)
-[![Docs](https://github.com/StevenBtw/solvOR/actions/workflows/docs.yml/badge.svg)](https://solvor.ai)
+[![Docs](https://github.com/StevenBtw/solvOR/actions/workflows/docs.yml/badge.svg)](https://solvor.dev)
 [![codecov](https://codecov.io/gh/StevenBtw/solvOR/graph/badge.svg?token=A3H2COO119)](https://codecov.io/gh/StevenBtw/solvOR)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![PyPI](https://img.shields.io/pypi/v/solvOR)](https://pypi.org/project/solvOR/)
@@ -501,7 +501,7 @@ result = floyd_warshall(n_nodes, edges, backend="python")
 
 Pre-built wheels include Rust extensions for Linux, macOS, and Windows: one abi3 wheel per platform that works on CPython 3.13 and newer. If Rust isn't available, solvOR falls back to Python automatically.
 
-See the [Performance docs](https://solvor.ai/getting-started/performance/) for which algorithms have Rust backends and benchmarks.
+See the [Performance docs](https://solvor.dev/getting-started/performance/) for which algorithms have Rust backends and benchmarks.
 
 ---
 
@@ -516,7 +516,7 @@ See the [Performance docs](https://solvor.ai/getting-started/performance/) for w
 
 ## Documentation
 
-Full docs at **[solvor.ai](https://solvor.ai):** getting started, algorithm reference, cookbook with worked examples, and troubleshooting.
+Full docs at **[solvor.dev](https://solvor.dev):** getting started, algorithm reference, cookbook with worked examples, and troubleshooting.
 
 ---
 

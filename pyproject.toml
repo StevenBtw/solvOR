@@ -22,7 +22,7 @@ classifiers = [
 ]
 
 [project.urls]
-Website = "https://solvOR.ai"
+Website = "https://solvor.dev"
 Repository = "https://github.com/StevenBtw/solvOR"
 PyPI = "https://pypi.org/project/solvOR/"
 
