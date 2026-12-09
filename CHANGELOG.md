@@ -494,7 +494,8 @@ First public release. Moved my solver collection from "random scripts folder(s)"
 - Pure Python, no dependencies, works everywhere
 
 
-[Unreleased]: https://github.com/StevenBtw/solvOR/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/StevenBtw/solvOR/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/StevenBtw/solvOR/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/StevenBtw/solvOR/compare/v0.6.3...v1.0.0
 [0.6.3]: https://github.com/StevenBtw/solvOR/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/StevenBtw/solvOR/compare/v0.6.1...v0.6.2
