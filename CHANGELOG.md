@@ -6,6 +6,10 @@ What broke, what got fixed, and what's new.
 
 SAT release: incremental solving with `SatSolver`, cardinality clauses and `unit_propagate`. `solve_sat` behaves as in 1.0.1 on runs under about 4,500 conflicts; longer runs may return a different, valid model.
 
+### Changed
+
+- **Dev tools move to ty 1.3**: the `dev` extra needs `ty>=1.3` (its first stable line), `ruff>=0.17.6` and `prek>=0.6.1`, and the ruff pre-commit hook moves to v0.17.6. `ty check solvor/` passes on the new version without code changes.
+
 ### Result changes
 
 - **Long `solve_sat` runs can return a different model**: past about 4,500 conflicts the variable activities are now rescaled, where before they grew until they overflowed to infinity (near 13,800 conflicts), after which ties fell back to variable-number order. Every model is still valid; shorter runs are unchanged.
