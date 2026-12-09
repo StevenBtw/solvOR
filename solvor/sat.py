@@ -102,7 +102,7 @@ class BinaryImplications:
             lst[:] = [(lit, idx) for lit, idx in lst if idx < original_count]
 
 
-def unit_propagate(clauses: Sequence[Sequence[int]]) -> Result[dict[int, bool]]:
+def unit_propagate(clauses: Sequence[Sequence[int]]) -> Result[dict[int, bool] | None]:
     """Assign only what unit clauses force, repeated to a fixpoint, without guessing.
 
     This is the state `solve_sat` reaches before its first decision. The solution
