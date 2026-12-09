@@ -43,6 +43,50 @@ result = solve_sat([[1, 2], [-1, 3], [-2, -3]])
 print(result.solution)  # {1: True, 2: False, 3: True} or similar
 ```
 
+## Unit Propagation Only
+
+`unit_propagate(clauses)` stops where `solve_sat` makes its first guess: it applies unit clauses until nothing changes and returns only the forced variables. Use it when the question is "what follows without guessing", as in puzzles whose rules only allow direct deductions.
+
+```python
+from solvor import unit_propagate
+
+result = unit_propagate([[1], [-1, 2], [2, 3]])
+print(result.solution)  # {1: True, 2: True}; x3 stays open
+```
+
+The status is `INFEASIBLE` when propagation alone falsifies a clause, else `OPTIMAL`.
+
+## Incremental Solving
+
+Some rules are too big to write down up front, so you solve, look at the answer, add a clause that rules out what went wrong, and solve again. `SatSolver` keeps what it learned between those calls, so each round builds on the last one instead of starting over.
+
+```python
+from solvor import SatSolver
+
+solver = SatSolver([[1, 2], [-1, 2]])
+result = solver.solve()                   # OPTIMAL, x2 is True
+
+solver.add_clause([-2, 3])
+solver.solve(assumptions=[-3])            # INFEASIBLE, but only under this assumption
+solver.solve()                            # OPTIMAL again: assumptions last one call
+```
+
+Clauses can be added but not removed; to try something temporarily, pass it as an assumption. `solve` returns one solution; for enumeration, add a clause that blocks each solution you get back, or use `solve_sat(..., solution_limit=n)`.
+
+## Cardinality Constraints
+
+"Exactly two of these four are true" comes up a lot, and writing it out as clauses by hand is tedious. `at_most_k`, `at_least_k` and `exactly_k` return the clauses for you:
+
+```python
+from solvor import exactly_k, solve_sat
+
+north, east, south, west = 1, 2, 3, 4
+clauses = exactly_k([north, east, south, west], 2) + [[north], [-east]]
+result = solve_sat(clauses)               # north and one of south/west
+```
+
+They use no helper variables, so they add one clause per group of k+1 (or n-k+1) literals. That's tiny for small groups like a grid cell's neighbours, and still fine for exactly-one over a few hundred options, but at-most-10-of-50 would be C(50, 11), over 37 billion clauses.
+
 ## CNF Format
 
 - Each clause is a disjunction (OR)

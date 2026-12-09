@@ -2,6 +2,30 @@
 
 What broke, what got fixed, and what's new.
 
+## [1.1.0] - 2026-12-09
+
+SAT release: incremental solving with `SatSolver`, cardinality clauses and `unit_propagate`. `solve_sat` behaves as in 1.0.1 on runs under about 4,500 conflicts; longer runs may return a different, valid model.
+
+### Changed
+
+- **Dev tools move to ty 1.3**: the `dev` extra needs `ty>=1.3` (its first stable line), `ruff>=0.17.6` and `prek>=0.6.1`, and the ruff pre-commit hook moves to v0.17.6. `ty check solvor/` passes on the new version without code changes.
+
+### Result changes
+
+- **Long `solve_sat` runs can return a different model**: past about 4,500 conflicts the variable activities are now rescaled, where before they grew until they overflowed to infinity (near 13,800 conflicts), after which ties fell back to variable-number order. Every model is still valid; shorter runs are unchanged.
+
+### Added
+
+- **Incremental SAT**: `SatSolver(clauses)` takes more clauses through `add_clause` and keeps learned clauses, variable activity and saved phases between `solve()` calls. Assumptions hold for one call, so a solve, check, add-a-clause loop builds on earlier rounds instead of starting over.
+- **Cardinality clauses**: `at_most_k`, `at_least_k` and `exactly_k` return the clauses for "at most, at least or exactly k of these literals are true", such as `exactly_k([n, e, s, w], 2)`. They add no helper variables, so they suit small groups; at most 10 of 50 would be over 37 billion clauses.
+- **Unit propagation is public**: `unit_propagate(clauses)` applies unit clauses to a fixpoint and returns only the forced variables, or `INFEASIBLE` when that alone falsifies a clause. It is the state `solve_sat` reaches before its first guess.
+
+### Fixed
+
+- **Enumeration keeps its blocking clauses**: with `solution_limit`, the learned-clause cleanup (from 2,000 learned clauses on) could drop the clause that blocks an earlier solution, so that solution could come back twice. Blocking clauses are now always kept.
+- **An empty clause makes the input infeasible**: `solve_sat([[]])` returned `OPTIMAL` with an empty model; an empty clause has no literal that can be true, so it now returns `INFEASIBLE`, as `unit_propagate([[]])` does.
+- **Assumptions count without clauses**: with no clauses, `solve_sat` and `SatSolver.solve` returned `OPTIMAL` and an empty model whatever the assumptions; now `assumptions=[1, -1]` is `INFEASIBLE` and `assumptions=[2]` gives `{2: True}`.
+
 ## [1.0.1] - 2026-12-09
 
 SAT fix release: `solve_sat` in 1.0.0 could hang after about 200 conflicts and could report `OPTIMAL` for a model that breaks a unit clause. Both are fixed; a satisfiable input may now get a different, valid model. The docs move to solvor.dev.
@@ -494,7 +518,8 @@ First public release. Moved my solver collection from "random scripts folder(s)"
 - Pure Python, no dependencies, works everywhere
 
 
-[Unreleased]: https://github.com/StevenBtw/solvOR/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/StevenBtw/solvOR/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/StevenBtw/solvOR/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/StevenBtw/solvOR/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/StevenBtw/solvOR/compare/v0.6.3...v1.0.0
 [0.6.3]: https://github.com/StevenBtw/solvOR/compare/v0.6.2...v0.6.3

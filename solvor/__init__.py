@@ -37,7 +37,7 @@ from solvor.network_simplex import network_simplex
 from solvor.pagerank import pagerank, pagerank_edges
 from solvor.particle_swarm import particle_swarm
 from solvor.powell import powell
-from solvor.sat import solve_sat
+from solvor.sat import SatSolver, at_least_k, at_most_k, exactly_k, solve_sat, unit_propagate
 from solvor.scc import (
     condense,
     strongly_connected_components,
@@ -71,6 +71,11 @@ __all__ = [
     "linear_cooling",
     "logarithmic_cooling",
     "solve_sat",
+    "unit_propagate",
+    "SatSolver",
+    "at_most_k",
+    "at_least_k",
+    "exactly_k",
     "Model",
     "bayesian_opt",
     "evolve",
