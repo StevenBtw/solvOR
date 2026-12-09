@@ -85,7 +85,7 @@ clauses = exactly_k([north, east, south, west], 2) + [[north], [-east]]
 result = solve_sat(clauses)               # north and one of south/west
 ```
 
-They use no helper variables, so they add one clause per group of k+1 (or n-k+1) literals. That's tiny for small groups like a grid cell's neighbours, and still fine for exactly-one over a few hundred options, but at-most-10-of-50 would be millions of clauses.
+They use no helper variables, so they add one clause per group of k+1 (or n-k+1) literals. That's tiny for small groups like a grid cell's neighbours, and still fine for exactly-one over a few hundred options, but at-most-10-of-50 would be C(50, 11), over 37 billion clauses.
 
 ## CNF Format
 

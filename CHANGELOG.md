@@ -17,12 +17,14 @@ SAT release: incremental solving with `SatSolver`, cardinality clauses and `unit
 ### Added
 
 - **Incremental SAT**: `SatSolver(clauses)` takes more clauses through `add_clause` and keeps learned clauses, variable activity and saved phases between `solve()` calls. Assumptions hold for one call, so a solve, check, add-a-clause loop builds on earlier rounds instead of starting over.
-- **Cardinality clauses**: `at_most_k`, `at_least_k` and `exactly_k` return the clauses for "at most, at least or exactly k of these literals are true", such as `exactly_k([n, e, s, w], 2)`. They add no helper variables, so they suit small groups; at most 10 of 50 would be millions of clauses.
+- **Cardinality clauses**: `at_most_k`, `at_least_k` and `exactly_k` return the clauses for "at most, at least or exactly k of these literals are true", such as `exactly_k([n, e, s, w], 2)`. They add no helper variables, so they suit small groups; at most 10 of 50 would be over 37 billion clauses.
 - **Unit propagation is public**: `unit_propagate(clauses)` applies unit clauses to a fixpoint and returns only the forced variables, or `INFEASIBLE` when that alone falsifies a clause. It is the state `solve_sat` reaches before its first guess.
 
 ### Fixed
 
 - **Enumeration keeps its blocking clauses**: with `solution_limit`, the learned-clause cleanup (from 2,000 learned clauses on) could drop the clause that blocks an earlier solution, so that solution could come back twice. Blocking clauses are now always kept.
+- **An empty clause makes the input infeasible**: `solve_sat([[]])` returned `OPTIMAL` with an empty model; an empty clause has no literal that can be true, so it now returns `INFEASIBLE`, as `unit_propagate([[]])` does.
+- **Assumptions count without clauses**: with no clauses, `solve_sat` and `SatSolver.solve` returned `OPTIMAL` and an empty model whatever the assumptions; now `assumptions=[1, -1]` is `INFEASIBLE` and `assumptions=[2]` gives `{2: True}`.
 
 ## [1.0.1] - 2026-12-09
 

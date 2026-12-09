@@ -222,9 +222,6 @@ def _solve(
     solution_limit: int,
     luby_factor: int,
 ) -> Result:
-    if not clauses:
-        return Result({}, 0, 0, 0)
-
     all_solutions: list[dict[int, bool]] = []
     assumptions = list(assumptions) if assumptions else []
     clauses = [list(c) for c in clauses]
@@ -235,8 +232,8 @@ def _solve(
         for lit in clause:
             n_vars = max(n_vars, lit_var(lit))
 
-    if n_vars == 0:
-        return Result({}, 0, 0, 0)
+    if n_vars == 0:  # no clauses and no assumptions, or only empty clauses, which nothing satisfies
+        return Result(None, 0, 0, 0, Status.INFEASIBLE) if clauses else Result({}, 0, 0, 0)
 
     vals = [UNDEF] * (n_vars + 1)
     levels = [0] * (n_vars + 1)

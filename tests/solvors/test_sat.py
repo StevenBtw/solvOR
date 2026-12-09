@@ -373,12 +373,10 @@ class TestEmptyClause:
         assert result.status == Status.INFEASIBLE
 
     def test_clause_with_no_variables_detected(self):
-        # When no variables exist, solver returns early with empty solution
-        # This is an edge case - [[]] has no variables so n_vars=0
-        clauses = [[]]
-        result = solve_sat(clauses)
-        # Returns empty solution since no variables to assign
-        assert result.solution == {}
+        # [[]] has no variables, but an empty clause has no literal that could be true
+        result = solve_sat([[]])
+        assert result.status == Status.INFEASIBLE
+        assert result.solution is None
 
 
 class TestWatchedLiterals:
@@ -838,3 +836,11 @@ class TestCardinality:
 
         result = solve_sat(exactly_k([1, 2, 3, 4], 2) + [[1], [-2]])
         assert sum(result.solution[v] for v in (1, 2, 3, 4)) == 2
+
+
+class TestEmptyInputs:
+    def test_assumptions_without_clauses(self):
+        from solvor.sat import SatSolver
+
+        assert SatSolver().solve(assumptions=[1, -1]).status == Status.INFEASIBLE
+        assert SatSolver().solve(assumptions=[2]).solution[2] is True
