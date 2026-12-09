@@ -12,6 +12,12 @@ gets smarter with each conflict, cutting through exponential search space.
     # (x1 OR x2) AND (NOT x1 OR x3) AND (NOT x2 OR NOT x3)
     result = solve_sat([[1, 2], [-1, 3], [-2, -3]])
     result = solve_sat(clauses, solution_limit=10)  # Find multiple solutions
+    result = unit_propagate([[1], [-1, 2]])  # Only what is forced, no guessing: {1: True, 2: True}
+    result = solve_sat(exactly_k([1, 2, 3, 4], 2))  # Cardinality as clauses
+
+    solver = SatSolver(clauses)  # Incremental: solve, add clauses, solve again
+    solver.add_clause([-1, -2])
+    result = solver.solve(assumptions=[3])
 
 How it works: CDCL (Conflict-Driven Clause Learning) with VSIDS variable ordering.
 Makes decisions, propagates unit clauses, and when conflicts occur, learns new
@@ -37,10 +43,11 @@ Don't use for: optimization (MILP), continuous variables (simplex/gradient).
 
 from collections.abc import Sequence
 from heapq import heapify, heappop, heappush
+from itertools import combinations
 
 from solvor.types import Result, Status
 
-__all__ = ["solve_sat"]
+__all__ = ["solve_sat", "SatSolver", "unit_propagate", "at_most_k", "at_least_k", "exactly_k"]
 
 UNDEF = 2  # Variable state: 0=False, 1=True, 2=Undefined
 
@@ -95,6 +102,71 @@ class BinaryImplications:
             lst[:] = [(lit, idx) for lit, idx in lst if idx < original_count]
 
 
+def unit_propagate(clauses: Sequence[Sequence[int]]) -> Result[dict[int, bool]]:
+    """Assign only what unit clauses force, repeated to a fixpoint, without guessing.
+
+    This is the state `solve_sat` reaches before its first decision. The solution
+    holds the forced variables only; the rest stay open. Status is `INFEASIBLE`
+    when propagation alone falsifies a clause, else `OPTIMAL`.
+    """
+    occurs: dict[int, list[int]] = {}
+    for i, clause in enumerate(clauses):
+        for lit in clause:
+            occurs.setdefault(abs(lit), []).append(i)
+
+    vals: dict[int, bool] = {}
+    queue = list(range(len(clauses)))
+    while queue:
+        free = set()
+        for lit in clauses[queue.pop()]:
+            val = vals.get(abs(lit))
+            if val is None:
+                free.add(lit)
+            elif val == (lit > 0):
+                break
+        else:
+            if not free:
+                return Result(None, 0, 0, len(vals), Status.INFEASIBLE)
+            if len(free) == 1:  # a set, so [-3, -3] counts as a unit clause
+                lit = free.pop()
+                vals[abs(lit)] = lit > 0
+                queue += occurs[abs(lit)]
+    return Result(vals, len(vals), 0, len(vals))
+
+
+def at_most_k(lits: Sequence[int], k: int) -> list[list[int]]:
+    """Clauses saying at most k of `lits` are true: every k+1 of them has one false.
+
+    No helper variables, so it adds C(n, k+1) clauses: fine for small groups like a
+    grid cell's neighbours or exactly-one over a few hundred options.
+    """
+    # shortcut: no auxiliary variables, so mid-sized k over large n blows up; use a sequential counter if that is needed
+    return [[-lit for lit in group] for group in combinations(lits, max(k + 1, 0))]
+
+
+def at_least_k(lits: Sequence[int], k: int) -> list[list[int]]:
+    """Clauses saying at least k of `lits` are true: every n-k+1 of them has one true."""
+    return [list(group) for group in combinations(lits, max(len(lits) - k + 1, 0))]
+
+
+def exactly_k(lits: Sequence[int], k: int) -> list[list[int]]:
+    """Clauses saying exactly k of `lits` are true, e.g. `exactly_k([n, e, s, w], 2)` for a trace with two ends."""
+    return at_most_k(lits, k) + at_least_k(lits, k)
+
+
+class _State:
+    """What a solver keeps between calls: clauses learned from the input alone, and the search heuristics."""
+
+    __slots__ = ("learned", "lbd", "activity", "activity_inc", "phase")
+
+    def __init__(self):
+        self.learned: list[list[int]] = []
+        self.lbd: list[int] = []
+        self.activity: list[float] = []
+        self.activity_inc = 1.0
+        self.phase: list[bool] = []
+
+
 def solve_sat(
     clauses: Sequence[Sequence[int]],
     *,
@@ -103,6 +175,52 @@ def solve_sat(
     max_restarts: int = 10_000,
     solution_limit: int = 1,
     luby_factor: int = 100,
+) -> Result:
+    return _solve(clauses, _State(), assumptions, max_conflicts, max_restarts, solution_limit, luby_factor)
+
+
+class SatSolver:
+    """Incremental SAT: add clauses between solves and keep what earlier solves learned.
+
+    Each `solve` starts from what the previous ones found out: learned clauses,
+    variable activity and saved phases carry over, so a loop of "solve, inspect,
+    add a clause, solve again" does not redo the work. Assumptions hold for one
+    call only. Clauses can only be added, never removed.
+
+        solver = SatSolver([[1, 2], [-1, 2]])
+        solver.solve()                    # OPTIMAL, x2 True
+        solver.add_clause([-2, 3])
+        solver.solve(assumptions=[-3])    # INFEASIBLE under this assumption only
+        solver.solve()                    # OPTIMAL again
+    """
+
+    def __init__(self, clauses: Sequence[Sequence[int]] = ()):
+        self.clauses: list[list[int]] = [list(c) for c in clauses]
+        self._state = _State()
+
+    def add_clause(self, clause: Sequence[int]) -> None:
+        self.clauses.append(list(clause))
+
+    def solve(
+        self,
+        *,
+        assumptions: Sequence[int] | None = None,
+        max_conflicts: int = 100_000,
+        max_restarts: int = 10_000,
+        luby_factor: int = 100,
+    ) -> Result:
+        # One solution per call: blocking clauses from enumeration would taint the learned clauses kept for later calls.
+        return _solve(self.clauses, self._state, assumptions, max_conflicts, max_restarts, 1, luby_factor)
+
+
+def _solve(
+    clauses: Sequence[Sequence[int]],
+    state: _State,
+    assumptions: Sequence[int] | None,
+    max_conflicts: int,
+    max_restarts: int,
+    solution_limit: int,
+    luby_factor: int,
 ) -> Result:
     if not clauses:
         return Result({}, 0, 0, 0)
@@ -132,17 +250,20 @@ def solve_sat(
     watch_neg = [[] for _ in range(n_vars + 1)]
     big = BinaryImplications(n_vars)
 
-    learned = []
-    lbd_scores = []
+    # Learned clauses follow from the clauses alone (assumptions never enter them), so they stay valid as clauses grow.
+    learned = state.learned
+    lbd_scores = state.lbd
 
     # VSIDS: negative activity for max-heap behavior
-    activity = [0.0] * (n_vars + 1)
-    activity_inc = 1.0
+    activity = state.activity
+    activity.extend([0.0] * (n_vars + 1 - len(activity)))
     var_heap = [(-activity[v], v) for v in range(1, n_vars + 1)]
     heapify(var_heap)
     in_heap = [True] * (n_vars + 1)
 
-    phase = [True] * (n_vars + 1)
+    phase = state.phase
+    known_vars = len(phase)
+    phase.extend([True] * (n_vars + 1 - len(phase)))
     decisions = 0
     propagations = 0
     conflicts = 0
@@ -167,14 +288,18 @@ def solve_sat(
         return clauses[idx] if idx < len(clauses) else learned[idx - len(clauses)]
 
     def bump_activity(var):
-        nonlocal activity_inc
-        activity[var] += activity_inc
+        activity[var] += state.activity_inc
+        if activity[var] > 1e100:  # the increment grows each conflict; rescale before floats overflow
+            for v in range(len(activity)):
+                activity[v] *= 1e-100
+            state.activity_inc *= 1e-100
+            var_heap[:] = [(-activity[v], v) for v in range(1, n_vars + 1) if in_heap[v]]
+            heapify(var_heap)
         if in_heap[var]:
             heappush(var_heap, (-activity[var], var))
 
     def decay_activity():
-        nonlocal activity_inc
-        activity_inc /= 0.95
+        state.activity_inc /= 0.95
 
     def assign(var, val, reason_idx):
         nonlocal propagations
@@ -362,7 +487,6 @@ def solve_sat(
         return 0
 
     def reduce_db():
-        nonlocal learned, lbd_scores
         if len(learned) < 2000:
             return
 
@@ -373,7 +497,7 @@ def solve_sat(
                 keep.append(clause)
                 keep_lbd.append(lbd_scores[orig_idx])
 
-        learned, lbd_scores = keep, keep_lbd
+        learned[:], lbd_scores[:] = keep, keep_lbd
 
         for v in range(1, n_vars + 1):
             watch_pos[v] = [c for c in watch_pos[v] if c < len(clauses)]
@@ -401,9 +525,21 @@ def solve_sat(
             add_watch(clause[0], i)
             add_watch(clause[1], i)
 
+    for i, clause in enumerate(learned):
+        idx = len(clauses) + i
+        if len(clause) == 1:
+            unit_clauses.append((clause[0], idx))
+        elif len(clause) == 2:
+            big.add(clause[0], clause[1], idx)
+        else:
+            add_watch(clause[0], idx)
+            add_watch(clause[1], idx)
+
     # Pure literals only steer the first guess: assigning them would clash with assumptions and hide solutions.
+    # Variables seen in an earlier solve keep their saved phase instead.
     for var, val in find_pure_literals():
-        phase[var] = val
+        if var >= known_vars:
+            phase[var] = val
 
     for lit, idx in unit_clauses:
         var = lit_var(lit)
@@ -499,7 +635,7 @@ def solve_sat(
                 return Result(sol, len(sol), decisions, propagations, solutions=tuple(all_solutions))
             clause_idx = len(clauses) + len(learned)
             learned.append(blocking)
-            lbd_scores.append(n_vars)
+            lbd_scores.append(-1)  # sorts first in reduce_db, so blocking clauses are never dropped
 
             if len(blocking) >= 2:
                 add_watch(blocking[0], clause_idx)

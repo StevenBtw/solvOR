@@ -1,6 +1,6 @@
 """Tests for the SAT solver."""
 
-from solvor.sat import solve_sat
+from solvor.sat import solve_sat, unit_propagate
 from solvor.types import Status
 
 
@@ -722,3 +722,119 @@ class TestRestartRegressions:
             found = every.solutions or ((every.solution,) if every.solution else ())
             assert all(holds(s) for s in found), clauses
             assert len({tuple(sorted(s.items())) for s in found}) == len(found) == len(models), clauses
+
+
+class TestUnitPropagate:
+    def test_follows_a_chain(self):
+        result = unit_propagate([[1], [-1, 2], [-2, -3]])
+        assert result.status == Status.OPTIMAL
+        assert result.solution == {1: True, 2: True, 3: False}
+
+    def test_does_not_guess(self):
+        # x2 holds in every model, but only a case split shows it
+        assert unit_propagate([[1, 2], [-1, 2]]).solution == {}
+
+    def test_conflict_is_infeasible(self):
+        assert unit_propagate([[1], [-1, 2], [-2]]).status == Status.INFEASIBLE
+        assert unit_propagate([[]]).status == Status.INFEASIBLE
+
+    def test_repeated_literal_is_a_unit(self):
+        assert unit_propagate([[-3, -3]]).solution == {3: False}
+
+    def test_forced_literals_hold_in_every_model(self):
+        import itertools
+        import random
+
+        rng = random.Random(11)
+        for _ in range(1500):
+            clauses = [
+                [rng.choice((1, -1)) * rng.randint(1, 6) for _ in range(rng.randint(1, 3))]
+                for _ in range(rng.randint(1, 12))
+            ]
+            n = max(abs(lit) for c in clauses for lit in c)
+            models = []
+            for bits in itertools.product((False, True), repeat=n):
+                model = dict(enumerate(bits, 1))
+                if all(any(model[abs(lit)] == (lit > 0) for lit in c) for c in clauses):
+                    models.append(model)
+            result = unit_propagate(clauses)
+            if result.status == Status.INFEASIBLE:
+                assert not models, clauses
+            else:
+                forced = result.solution
+                assert all(m[v] == val for m in models for v, val in forced.items()), clauses
+                # Fixpoint: every clause is satisfied or still has two open literals
+                assert all(
+                    any(forced.get(abs(lit)) == (lit > 0) for lit in c)
+                    or len({lit for lit in c if abs(lit) not in forced}) >= 2
+                    for c in clauses
+                ), clauses
+
+
+class TestSatSolver:
+    def test_docstring_example(self):
+        from solvor.sat import SatSolver
+
+        solver = SatSolver([[1, 2], [-1, 2]])
+        assert solver.solve().solution[2] is True
+        solver.add_clause([-2, 3])
+        assert solver.solve(assumptions=[-3]).status == Status.INFEASIBLE
+        result = solver.solve()
+        assert result.status == Status.OPTIMAL and result.solution[3] is True
+
+    def test_matches_fresh_solves_while_clauses_grow(self):
+        import random
+
+        from solvor.sat import SatSolver
+
+        rng = random.Random(5)
+        for _ in range(60):
+            n = rng.randint(8, 22)
+            solver, clauses = SatSolver(), []
+            for _ in range(rng.randint(3, 10)):
+                for _ in range(rng.randint(5, 25)):
+                    clause = [rng.choice((1, -1)) * rng.randint(1, n) for _ in range(3)]
+                    clauses.append(clause)
+                    solver.add_clause(clause)
+                assumptions = [rng.choice((1, -1)) * rng.randint(1, n) for _ in range(rng.randint(0, 3))]
+                got = solver.solve(assumptions=assumptions, luby_factor=rng.choice((1, 100)))
+                fresh = solve_sat(clauses, assumptions=assumptions)
+                assert got.status == fresh.status, (clauses, assumptions)
+                if got.solution is not None:
+                    model = got.solution
+                    assert all(any(model.get(abs(lit)) == (lit > 0) for lit in c) for c in clauses)
+                    assert all(model.get(abs(a)) == (a > 0) for a in assumptions)
+
+    def test_activity_rescale_keeps_working(self):
+        from solvor.sat import SatSolver
+
+        solver = SatSolver([[a, b, -c] for a in (1, -1) for b in (2, -2) for c in (3, -3)] + [[4, 5]])
+        solver._state.activity_inc = 1e101
+        assert solver.solve(luby_factor=1).status == Status.INFEASIBLE
+        assert solver._state.activity_inc < 1e100
+
+
+class TestCardinality:
+    def test_counts_match_brute_force(self):
+        import itertools
+        from math import comb
+
+        from solvor.sat import at_least_k, at_most_k, exactly_k
+
+        for n in range(0, 6):
+            lits = list(range(1, n + 1))
+            for k in range(-1, n + 3):
+                for encode, ok in ((at_most_k, k.__ge__), (at_least_k, k.__le__), (exactly_k, k.__eq__)):
+                    clauses = encode(lits, k)
+                    for bits in itertools.product((False, True), repeat=n):
+                        holds = all(any(bits[abs(lit) - 1] == (lit > 0) for lit in c) for c in clauses)
+                        assert holds == ok(sum(bits)), (encode.__name__, n, k, bits)
+                if 0 <= k <= n:
+                    models = solve_sat(exactly_k(lits, k) or [[1, -1]], solution_limit=10**6)
+                    assert len(models.solutions or (models.solution,)) == comb(n, k) or n == 0
+
+    def test_grid_cell_with_two_ends(self):
+        from solvor.sat import exactly_k
+
+        result = solve_sat(exactly_k([1, 2, 3, 4], 2) + [[1], [-2]])
+        assert sum(result.solution[v] for v in (1, 2, 3, 4)) == 2
