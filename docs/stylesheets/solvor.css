@@ -2,8 +2,16 @@
 
 /* The wordmark in the header carries the name. */
 .md-header__topic .md-ellipsis { display: none; }
+/* On narrow screens too, where the theme hides it; in the menu it replaces the site name, which stays for screen readers. */
+@media screen and (max-width: 76.2344em) {
+  .md-header__button.md-logo { display: block; }
+  .md-nav--primary .md-nav__title[for="__drawer"] { font-size: 0; }
+  .md-nav--primary .md-nav__title[for="__drawer"] .md-logo { width: 99px; } /* the theme makes it a square */
+  .md-nav--primary .md-nav__title[for="__drawer"] .md-logo img { height: 24px; }
+}
 
-/* Hero wordmark on the home page */
+/* Hero on the home page: the mark over the wordmark */
+.md-typeset .mark-hero { display: block; width: 220px; height: auto; margin: 0; }
 .md-typeset .logo-hero { height: 64px; width: auto; margin: 0.5rem 0 0.75rem; }
 
 .md-typeset code { font-size: 0.85em; }

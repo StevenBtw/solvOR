@@ -4,6 +4,9 @@
     The theme does not turn extra.meta into tags; this block writes them. The image is docs/assets/og/solvor.png. -#}
 {% block extrahead %}
   {{ super() }}
+  {#- For browsers that do not draw the SVG tab icon, and for the iOS home screen -#}
+  <link rel="icon" type="image/png" sizes="192x192" href="{{ 'assets/favicon.png' | url }}">
+  <link rel="apple-touch-icon" href="{{ 'apple-touch-icon.png' | url }}">
   {%- if page and page.meta and page.meta.description -%}
     {%- set og_description = page.meta.description -%}
   {%- else -%}
@@ -17,7 +20,7 @@
   {%- else -%}
     {%- set og_title = config.site_name -%}
   {%- endif -%}
-  {%- set og_image = config.site_url ~ "assets/og/solvor.png" %}
+  {%- set og_image = config.site_url ~ "assets/og/solvor.png?v=2" %}
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="solvOR">
   <meta property="og:title" content="{{ og_title | e }}">
