@@ -6,7 +6,7 @@
   {{ super() }}
   {#- For browsers that do not draw the SVG tab icon, and for the iOS home screen -#}
   <link rel="icon" type="image/png" sizes="192x192" href="{{ 'assets/favicon.png' | url }}">
-  <link rel="apple-touch-icon" href="{{ 'assets/apple-touch-icon.png' | url }}">
+  <link rel="apple-touch-icon" href="{{ 'apple-touch-icon.png' | url }}">
   {%- if page and page.meta and page.meta.description -%}
     {%- set og_description = page.meta.description -%}
   {%- else -%}
