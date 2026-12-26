@@ -5,6 +5,8 @@ description: Learn optimization by reading the code. 40+ algorithms, zero depend
 
 # solvOR { .visually-hidden }
 
+![](assets/mark-light.svg#only-light){ .mark-hero }
+![](assets/mark-dark.svg#only-dark){ .mark-hero }
 ![solvOR](assets/logo-light.svg#only-light){ .logo-hero }
 ![solvOR](assets/logo-dark.svg#only-dark){ .logo-hero }
 
