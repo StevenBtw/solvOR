@@ -2,6 +2,14 @@
 
 What broke, what got fixed, and what's new.
 
+## [1.1.1] - 2026-12-27
+
+Maintenance release: updates the dependencies this package ships. The last full release is [1.1.0](https://github.com/StevenBtw/solvOR/releases/tag/v1.1.0).
+
+### Dependencies
+
+- **Locked dependencies are refreshed**: 1 package in `rust/Cargo.lock` moved to a newer version.
+
 ## [1.1.0] - 2026-12-09
 
 SAT release: incremental solving with `SatSolver`, cardinality clauses and `unit_propagate`. `solve_sat` behaves as in 1.0.1 on runs under about 4,500 conflicts; longer runs may return a different, valid model.
